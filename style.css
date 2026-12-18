@@ -149,6 +149,12 @@ h3{margin:4px 0 6px;font:13px/1.4 var(--mono);letter-spacing:.08em;color:var(--m
 /* ---------- blog ---------- */
 #board{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;scroll-margin-top:20px}
 #board .t4{text-decoration:underline;text-underline-offset:4px}
+/* shortcut: reserve estimated height while the home cards load, remeasure if their wrapping changes */
+@media(min-width:1001px){
+  #board:only-child{container-type:inline-size}
+  #board:only-child .posts-panel{min-height:max(1504px - 40cqi,1904px - 100cqi)}
+}
+@media(min-width:1381px){#board:only-child .posts-panel{min-height:max(896px,1600px - 100cqi)}}
 /* The home cards and posts share a cell so both boards fit at the same scale. */
 .home-panel,.posts-panel{display:grid;grid-area:2/1;gap:28px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .home-panel{grid-template-rows:auto auto auto 1fr;visibility:hidden}

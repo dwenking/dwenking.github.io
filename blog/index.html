@@ -8,7 +8,7 @@
 <meta property="og:title" content="Blog — Wenqian Deng">
 <meta property="og:url" content="https://dwenking.github.io/blog/">
 <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
-<link rel="stylesheet" href="/style.css?v=35">
+<link rel="stylesheet" href="/style.css?v=36">
 <link rel="preload" href="/" as="fetch" crossorigin>
 </head>
 <body>
@@ -151,23 +151,23 @@ async function loadBoard(){
   const receipt=home.content.querySelector('.receipt');
   const portrait=receipt.querySelector('img');
   portrait.src='/'+portrait.getAttribute('src');
-  board.before(receipt,home.content.querySelector('.career'));
-
   const panel=document.createElement('div');
   panel.className='home-panel';
   panel.inert=true;
   panel.append(...home.content.querySelectorAll('.wall > article'));
   for(const button of panel.querySelectorAll('button')) button.remove();
   for(const link of panel.querySelectorAll('a')) link.removeAttribute('href');
+
+  // Keep the current passage in place when the profile stacks above it.
+  const previousTop=board.getBoundingClientRect().top;
+  board.before(receipt,home.content.querySelector('.career'));
   board.append(panel);
+  fit();
+  if(innerWidth<=1000) scrollBy(0,board.getBoundingClientRect().top-previousTop);
 }
-// Desktop zoom depends on the height of the home cards.
-frame.hidden=innerWidth>1000;
-loadBoard().finally(()=>{
-  frame.hidden=false;
-  showPost();
-  if(innerWidth<=1000) (document.querySelector('.story:target') || board).scrollIntoView();
-});
+showPost();
+if(innerWidth<=1000 && !location.hash) board.scrollIntoView();
+loadBoard();
 </script>
 </body>
 </html>
