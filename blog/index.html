@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blog — Wenqian Deng</title>
+<meta name="description" content="Sample posts by Wenqian Deng on software tools, databases, AI agents and reading research papers.">
+<meta property="og:title" content="Blog — Wenqian Deng">
+<meta property="og:url" content="https://dwenking.github.io/blog/">
+<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+<link rel="stylesheet" href="/style.css?v=35">
+<link rel="preload" href="/" as="fetch" crossorigin>
+</head>
+<body>
+<main class="frame">
+<div class="board">
+  <div class="wall" id="board" tabindex="-1">
+    <nav class="tabs" aria-label="Sections">
+      <a class="t1" href="/#exp">01 EXPERIENCE</a>
+      <a class="t2" href="/#side">02 SIDE PROJECTS</a>
+      <a class="t3" href="/#pubs">03 PUBLICATIONS</a>
+      <a class="t4" href="#board" aria-current="page">04 BLOG</a>
+    </nav>
+
+    <div class="posts-panel">
+      <article class="sticky g4 post-card c-nv wide">
+        <span class="idx"></span><i class="tape l"></i><i class="tape r"></i>
+        <span class="cat"><time datetime="2026-12-12">2026.12.12</time> / TOOLS / SAMPLE</span>
+        <h3><a href="#diff">How I read a diff written by an agent<span class="more" aria-hidden="true">+</span></a></h3>
+        <ul class="stack"><li>Git</li><li>Code review</li></ul>
+        <p class="d">The first thing I open is the file tree. It usually tells me where to look before I read a single line of code.</p>
+      </article>
+
+      <article class="sticky g4 post-card c-bd r1">
+        <span class="idx"></span>
+        <span class="cat"><time datetime="2026-11-23">2026.11.23</time> / DATABASES / SAMPLE</span>
+        <h3><a href="#oracle">One query, two ways to catch a bug<span class="more" aria-hidden="true">+</span></a></h3>
+        <ul class="stack"><li>SQL</li><li>Testing</li></ul>
+        <p class="d">What can you check when nobody knows the right answer to a SQL query?</p>
+      </article>
+
+      <article class="sticky g4 post-card c-az r2">
+        <span class="idx"></span><i class="clip"></i>
+        <span class="cat"><time datetime="2026-10-09">2026.10.09</time> / AI AGENTS / SAMPLE</span>
+        <h3><a href="#context">What belongs in an agent’s context?<span class="more" aria-hidden="true">+</span></a></h3>
+        <ul class="stack"><li>Handoff</li><li>Context</li></ul>
+        <p class="d">A small experiment in handing off an unfinished task without the whole chat history.</p>
+      </article>
+
+      <article class="sticky g4 post-card c-ms r3 wide">
+        <span class="idx"></span>
+        <span class="cat"><time datetime="2026-09-24">2026.09.24</time> / READING / SAMPLE</span>
+        <h3><a href="#paper">The margin note I keep after reading a paper<span class="more" aria-hidden="true">+</span></a></h3>
+        <ul class="stack"><li>Research</li><li>Notes</li></ul>
+        <p class="d">A single counterexample helps me remember where an idea stops working.</p>
+      </article>
+
+      <article id="diff" class="paper g4 story" tabindex="-1">
+        <span class="idx"></span>
+        <a class="back" href="#board">← ALL POSTS</a>
+        <h1>How I read a diff written by an agent</h1>
+        <time datetime="2026-12-12">2026.12.12</time><span class="topics">TOOLS / SAMPLE</span>
+        <p>A small change lands in my editor. The request was to rename a button. The diff touches a translation file, two components, and a database migration.</p>
+        <p>One of those files deserves a question before I spend time on the wording of the button.</p>
+        <h2>Start with the shape of the change</h2>
+        <p>I collapse every folder and try to explain why each one is there. The translation file makes sense. Two components might share the same action. The migration is harder to explain.</p>
+        <blockquote>Which file would I be surprised to see in a rollback?</blockquote>
+        <p>That question gives me a reading order. I open the migration first and follow its callers. If the new label has become a stored value, the change has consequences for old records. Now I know what to test.</p>
+        <h2>Leave the small edits for last</h2>
+        <p>Once I understand what happens to existing data, I can read the copy and look at the layout. A file tree takes a few seconds to scan. Sometimes it changes the entire review.</p>
+        <div class="row"><a class="back" href="#board">← BLOG</a><a class="back" href="#oracle">OLDER POST →</a></div>
+      </article>
+
+      <article id="oracle" class="paper g4 story" tabindex="-1">
+        <span class="idx"></span>
+        <a class="back" href="#board">← ALL POSTS</a>
+        <h1>One query, two ways to catch a bug</h1>
+        <time datetime="2026-11-23">2026.11.23</time><span class="topics">DATABASES / SAMPLE</span>
+        <p>Imagine a table of receipts. You need the number of rows, but the table is too large to count by hand. How would you notice a wrong result?</p>
+        <h2>Count the same rows twice</h2>
+        <p>First, count every row. Then count the receipts with a total above 100 and the receipts with a total at or below 100. Add those two numbers together.</p>
+        <p>If the totals disagree, look at the data before blaming the database. A receipt with a missing total belongs to neither group.</p>
+        <blockquote>A missing value needs its own pile.</blockquote>
+        <p>Count the rows where the total is null as a third group. With a fixed snapshot, the three groups now cover the table exactly once. A mismatch is worth investigating, even if you never knew the original count.</p>
+        <div class="row"><a class="back" href="#board">← BLOG</a><a class="back" href="#context">OLDER POST →</a></div>
+      </article>
+
+      <article id="context" class="paper g4 story" tabindex="-1">
+        <span class="idx"></span>
+        <a class="back" href="#board">← ALL POSTS</a>
+        <h1>What belongs in an agent’s context?</h1>
+        <time datetime="2026-10-09">2026.10.09</time><span class="topics">AI AGENTS / SAMPLE</span>
+        <p>Try handing a half-finished change to a colleague with only three lines of context. What survives the cut?</p>
+        <h2>Keep the decision that changed the work</h2>
+        <p>Suppose the task is to sort an inbox. “Newest first” sounds complete until someone asks whether a pinned message can move. If you spent twenty minutes deciding that pins stay fixed, write that down.</p>
+        <p>Then point to the example that proves the rule. A single inbox with one old pinned message and one new unread message can carry most of the conversation.</p>
+        <h2>End with the open question</h2>
+        <p>Should pinned messages be sorted among themselves? If nobody decided, leave the question open. The next person can pick up the work without guessing which parts were settled.</p>
+        <div class="row"><a class="back" href="#board">← BLOG</a><a class="back" href="#paper">OLDER POST →</a></div>
+      </article>
+
+      <article id="paper" class="paper g4 story" tabindex="-1">
+        <span class="idx"></span>
+        <a class="back" href="#board">← ALL POSTS</a>
+        <h1>The margin note I keep after reading a paper</h1>
+        <time datetime="2026-09-24">2026.09.24</time><span class="topics">READING / SAMPLE</span>
+        <p>I used to finish a paper with a paragraph that looked suspiciously like its abstract. A week later I could recall the topic and almost nothing about the method.</p>
+        <h2>Change one assumption</h2>
+        <p>Now I take the smallest example in the paper and change one detail. If the authors assume that a log is ordered, I swap two adjacent entries. If the input is complete, I remove a row.</p>
+        <p>Sometimes the result still holds. In that case the method is more flexible than I first thought. When it fails, I have a concrete reason to remember the assumption.</p>
+        <blockquote>What is the smallest change that makes this example fail?</blockquote>
+        <p>That question fits in the margin. The answer usually gives me a useful starting point the next time I open the paper.</p>
+        <div class="row"><a class="back" href="#board">← BLOG</a><a class="back" href="#diff">LATEST POST →</a></div>
+      </article>
+
+    </div>
+  </div>
+</div>
+
+<footer class="foot"><span>© 2026 WENQIAN DENG</span><span>SAMPLE POSTS</span></footer>
+</main>
+<script>
+// Fit the whole board in the viewport on desktop; phones keep the stacked layout.
+const frame=document.querySelector('.frame');
+const board=document.getElementById('board');
+function fit(){
+  frame.style.zoom=1;
+  if(innerWidth<1000) return;
+  frame.style.zoom=Math.min(1,innerWidth/frame.offsetWidth,innerHeight/frame.offsetHeight);
+}
+const blogTitle=document.title;
+function showPost(){
+  const story=document.getElementById(location.hash.slice(1));
+  const title=story?.querySelector(':scope > h1');
+  document.title=title ? title.textContent+' — '+blogTitle : blogTitle;
+  fit();
+}
+addEventListener('resize',fit);
+addEventListener('hashchange',showPost);
+
+// Reuse the profile and the home cards' intrinsic height without a second copy of the homepage.
+async function loadBoard(){
+  const home=document.createElement('template');
+  try{
+    const response=await fetch('/');
+    if(!response.ok) return;
+    home.innerHTML=await response.text();
+  }catch{
+    return; // The posts and navigation also work on their own.
+  }
+  const receipt=home.content.querySelector('.receipt');
+  const portrait=receipt.querySelector('img');
+  portrait.src='/'+portrait.getAttribute('src');
+  board.before(receipt,home.content.querySelector('.career'));
+
+  const panel=document.createElement('div');
+  panel.className='home-panel';
+  panel.inert=true;
+  panel.append(...home.content.querySelectorAll('.wall > article'));
+  for(const button of panel.querySelectorAll('button')) button.remove();
+  for(const link of panel.querySelectorAll('a')) link.removeAttribute('href');
+  board.append(panel);
+}
+// Desktop zoom depends on the height of the home cards.
+frame.hidden=innerWidth>1000;
+loadBoard().finally(()=>{
+  frame.hidden=false;
+  showPost();
+  if(innerWidth<=1000) (document.querySelector('.story:target') || board).scrollIntoView();
+});
+</script>
+</body>
+</html>

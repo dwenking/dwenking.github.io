@@ -85,10 +85,12 @@ body{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);grid-temp
 .tag::after{content:"";position:absolute;right:0;bottom:0;width:28px;height:28px;background:linear-gradient(315deg,var(--cork) 50%,#EDE4CF 50%);box-shadow:-2px -2px 3px rgba(0,0,0,.12)}
 
 /* ---------- tabs: one per group, coloured, hovering lifts that group ---------- */
-.tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,auto) minmax(max-content,1fr);gap:28px}
+@media(min-width:1381px) and (max-width:1439px){.tabs{column-gap:14px}}
 .tabs a{display:flex;align-items:center;gap:12px;background:var(--paper);padding:12px 18px;text-decoration:none;font:13px/1 var(--mono);letter-spacing:.08em;box-shadow:0 4px 10px rgba(40,20,0,.3);border-left:8px solid var(--pc)}
 .tabs a:hover{transform:translateY(-4px)}
 .t1,.g1{--pc:var(--c1)} .t2,.g2{--pc:var(--c2)} .t3,.g3{--pc:var(--c3)}
+.t4,.g4{--pc:#956132}
 .wall:has(.t1:hover) .g1,.wall:has(.t2:hover) .g2,.wall:has(.t3:hover) .g3{transform:rotate(var(--rot,0deg)) translateY(-8px);box-shadow:0 22px 36px rgba(40,20,0,.42)}
 
 /* ---------- pinned pieces ---------- */
@@ -143,6 +145,36 @@ h3{margin:4px 0 6px;font:13px/1.4 var(--mono);letter-spacing:.08em;color:var(--m
 .pubs li:first-child{border-top:0;padding-top:4px}
 .pubs .v{font:12px/1 var(--mono);color:var(--pc);margin-right:8px}
 .pubs a{font:12px/1 var(--mono);margin-left:8px}
+
+/* ---------- blog ---------- */
+#board{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;scroll-margin-top:20px}
+#board .t4{text-decoration:underline;text-underline-offset:4px}
+/* The home cards and posts share a cell so both boards fit at the same scale. */
+.home-panel,.posts-panel{display:grid;grid-area:2/1;gap:28px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.home-panel{grid-template-rows:auto auto auto 1fr;visibility:hidden}
+.posts-panel:has(.story:target) .post-card,.story:not(:target){display:none}
+.post-card{display:flex;flex-direction:column;justify-content:center}
+.post-card h3{margin:4px 0 1px;font:400 17px/1.35 Georgia,"Source Serif Pro","Iowan Old Style",serif;color:var(--ink);letter-spacing:0}
+.post-card h3 a{font:inherit;word-break:normal;text-decoration:none}
+.post-card h3 a::after{content:"";position:absolute;inset:0;z-index:3}
+.post-card .more{text-align:center}
+.post-card:hover .more{background:white}
+.post-card .cat{margin:0 36px 8px 0}
+.post-card .stack{margin:9px 0 1px}
+.story{grid-column:1/-1;scroll-margin-top:24px;line-height:1.65}
+.story h1,.story h2{font:400 18px/1.35 Georgia,"Source Serif Pro","Iowan Old Style",serif}
+.story h1{font-size:21px;margin:20px 0 6px}
+.story p{font-size:15px;margin:12px 0}
+.story blockquote{margin:16px 0;padding:0 16px;border-left:2px solid var(--pc);font:italic 16px/1.6 Georgia,serif}
+.story .back,.story time,.story .topics{font:12px/1.5 var(--mono);color:var(--mute);letter-spacing:.04em}
+.story .topics{margin-left:12px}
+.story .row{display:flex;justify-content:space-between;border-top:1px dashed #9a9086;margin-top:20px;padding-top:14px}
+@media(prefers-reduced-motion:no-preference){
+  .wall:has(.t4:hover) .post-card{transform:rotate(var(--rot,0deg)) translateY(-8px);box-shadow:0 22px 36px rgba(40,20,0,.42)}
+}
+@media(max-width:1380px){.home-panel,.posts-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:none}}
+@media(max-width:1000px){.home-panel{display:none}}
+@media(max-width:480px){.board:has(#board)+.foot{flex-wrap:wrap;gap:8px}}
 
 @media(max-width:1380px){.wall{grid-template-columns:1fr;grid-template-rows:none}.wide{grid-column:auto}.tabs{grid-template-columns:1fr}}
 @media(max-width:1000px){.board{grid-template-columns:1fr 1fr}.wall{grid-column:1/-1}}
