@@ -8,8 +8,9 @@
 <meta property="og:title" content="Wenqian Deng">
 <meta property="og:description" content="Software developer at NVIDIA. Backend development and AI agents.">
 <meta property="og:url" content="https://dwenking.github.io/">
-<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+<link rel="stylesheet" href="/style.css?v=37">
+<script src="/site.js" defer></script>
 </head>
 <body>
 <main class="frame">
@@ -164,15 +165,5 @@
 
 <footer class="foot"><span>© 2026 WENQIAN DENG</span><span>UPDATED: SEP 21, 2026</span></footer>
 </main>
-<script>
-// Fit the whole board in the viewport on desktop; phones keep the stacked layout.
-const frame=document.querySelector('.frame');
-function fit(){
-  frame.style.zoom=1;
-  if(innerWidth<1000) return;
-  frame.style.zoom=Math.min(1,innerWidth/frame.offsetWidth,innerHeight/frame.offsetHeight);
-}
-fit(); addEventListener('resize',fit);
-</script>
 </body>
 </html>
