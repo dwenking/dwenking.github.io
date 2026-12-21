@@ -62,11 +62,8 @@ function setupReader(reader) {
   const expand = tools.querySelector('.expand');
   const languages = tools.querySelectorAll('button[lang]');
   const labels = {
-    'BLOG INDEX':'文章目录', '← HOME':'← 首页', SAMPLE:'示例', TOOLS:'工具', DATABASES:'数据库',
-    'AI AGENTS':'AI 智能体', READING:'阅读', DEBUGGING:'调试', DESIGN:'设计', NOTES:'笔记',
-    RESEARCH:'研究', SEARCH:'搜索', TESTING:'测试', '← NEWER POST':'← 较新一篇',
-    'OLDER POST →':'较早一篇 →', 'LATEST POST →':'最新一篇 →', Blog:'博客',
-    'Article navigation':'文章导航', 'Post index':'文章目录', 'Posts by year':'按年份浏览',
+    'BLOG INDEX':'文章目录', '← HOME':'← 首页', 'AI AGENTS':'AI 智能体', Blog:'博客',
+    'Post index':'文章目录', 'Posts by year':'按年份浏览',
     'Read full screen':'全屏阅读', 'Exit full screen':'退出全屏'
   };
   const preference = 'blog-reader-language';
@@ -80,7 +77,7 @@ function setupReader(reader) {
     if (event.target.closest('a')) menu.open = false;
   });
   const links = reader.querySelectorAll('.directory a');
-  const texts = [...reader.querySelectorAll('[data-zh],.index-sheet header span,summary,a[href="/"],.imprint span,.paper-nav a')]
+  const texts = [...reader.querySelectorAll('[data-zh],.index-sheet header span,summary,a[href="/"],.imprint span')]
     .map(node => [node,node.textContent,node.dataset.zh || labels[node.textContent]]);
   const regions = [reader,...reader.querySelectorAll('[aria-label]')]
     .filter(node => labels[node.ariaLabel] && node !== expand)

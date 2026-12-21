@@ -175,8 +175,8 @@ html:has(.reader){scrollbar-gutter:stable}
 .reader :is(a,summary){-webkit-tap-highlight-color:transparent}
 .index-sheet,.manuscript{position:relative;box-shadow:var(--shadow)}
 .index-sheet{--pc:var(--c3);display:flex;flex-direction:column;background:var(--yellow);padding:32px 24px 24px}
-.index-sheet>header,.compact,.imprint,.directory time,.paper-nav,.home-link{font:400 12px/1.5 var(--mono);letter-spacing:.05em}
-.index-sheet>header,.paper-nav,.compact{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.index-sheet>header,.compact,.imprint,.directory time,.home-link{font:400 12px/1.5 var(--mono);letter-spacing:.05em}
+.index-sheet>header,.compact{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .index-sheet>header{padding-bottom:10px;font-size:13px;letter-spacing:.08em}
 .index-sheet>header span:first-child{line-height:26.4px}
 .reader .year{position:sticky;top:0;z-index:1;background:var(--yellow);color:var(--c3);font:400 12px/1.5 var(--mono);margin:0;padding:0 0 17px;border-bottom:var(--hairline)}
@@ -189,7 +189,7 @@ html:has(.reader){scrollbar-gutter:stable}
 .directory a{display:grid;grid-template-columns:44px auto;gap:10px;align-items:baseline;padding:28px 0}
 .directory time{letter-spacing:0;color:var(--mute)}
 .directory .name{font:400 17px/1.4 var(--serif);text-wrap:pretty}
-.directory a:hover .name,.home-link:hover,.paper-nav a:hover,.compact>a:hover{color:var(--c1);text-decoration:underline;text-underline-offset:3px}
+.directory a:hover .name,.home-link:hover,.compact>a:hover{color:var(--c1);text-decoration:underline;text-underline-offset:3px}
 .directory a[aria-current]{color:#1e483d;--line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='7' viewBox='0 0 170 7' preserveAspectRatio='none'%3E%3Cpath d='M1 5Q30 1 75 3T169 2M12 6Q57 2 123 4' stroke='%23a5493f' stroke-width='1.35' opacity='.9' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")}
 .directory em{font-style:normal;background:var(--line,none) bottom left/100% 5px no-repeat;padding-bottom:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .index-sheet footer{margin-top:auto;padding-top:12px;border-top:var(--hairline)}
@@ -205,7 +205,6 @@ html:has(.reader){scrollbar-gutter:stable}
 .essay h1,.essay h2{margin:0;font:400 22px/1.2 var(--serif);color:var(--ink);text-wrap:pretty}
 .essay h2{font-size:17px;margin:20px 0 7px}
 .imprint{color:var(--mute);display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin:10px 0 24px;padding-bottom:17px;border-bottom:var(--hairline)}
-.imprint .sample{margin-left:auto;color:var(--mute)}
 .essay p{font:400 15px/1.72 var(--sans);margin:0 0 12px;text-wrap:pretty}
 .essay blockquote{margin:18px 0;padding:3px 0 3px 16px;font:italic 16px/1.6 var(--serif);border-left:2px solid var(--c1)}
 /* Some translations use different paragraph breaks or emphasis. */
@@ -223,8 +222,6 @@ html:lang(en) .copy [lang="zh-CN"],html:lang(zh) .copy [lang="en"]{display:none}
 .copy tbody th{min-width:8em;font-weight:400}
 /* Keep the task or metric beside the three workflow scores while scrolling. */
 .copy th:nth-last-child(4){position:sticky;inset-inline-start:0;background:var(--paper)}
-.paper-nav{border-top:var(--hairline);padding-top:12px;color:var(--mute)}
-.paper-nav a{padding-block:7px}
 @media(min-width:736px){
   .reader{contain:size;grid-template-rows:minmax(0,1fr)}
   .manuscript{grid-template-rows:minmax(0,1fr)}
@@ -258,7 +255,6 @@ html:lang(en) .copy [lang="zh-CN"],html:lang(zh) .copy [lang="en"]{display:none}
   .essay{scroll-margin-top:144px;min-height:calc(100svh - 202px)}
   .essay h2{margin-top:15px}.essay p{line-height:1.67}
   .imprint{gap:6px 9px;font-size:11px;margin-bottom:19px;padding-bottom:14px}
-  .paper-nav a{padding-block:12px}
 }
 
 /* Reader controls stay with the title, including during normal phone scrolling. */
@@ -301,6 +297,5 @@ html:has(.reading){overflow:hidden;scrollbar-gutter:auto}
 .reading .copy{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
 @media(max-height:450px){
   .reading .imprint{margin-block:6px 10px;padding-bottom:7px}
-  .reading .paper-nav{padding-top:2px}
   .reading .copy{margin-bottom:6px}
 }
