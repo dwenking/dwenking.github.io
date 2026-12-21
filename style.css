@@ -208,6 +208,21 @@ html:has(.reader){scrollbar-gutter:stable}
 .imprint .sample{margin-left:auto;color:var(--mute)}
 .essay p{font:400 15px/1.72 var(--sans);margin:0 0 12px;text-wrap:pretty}
 .essay blockquote{margin:18px 0;padding:3px 0 3px 16px;font:italic 16px/1.6 var(--serif);border-left:2px solid var(--c1)}
+/* Some translations use different paragraph breaks or emphasis. */
+html:lang(en) .copy [lang="zh-CN"],html:lang(zh) .copy [lang="en"]{display:none}
+.copy h3{margin:18px 0 7px;font:400 16px/1.4 var(--serif);letter-spacing:normal;color:var(--c3)}
+.copy h4{margin:15px 0 6px;font:600 15px/1.5 var(--sans)}
+.copy :is(ol,ul){margin:0 0 12px;padding-inline-start:1.5em;font:15px/1.72 var(--sans)}
+.copy li+li{margin-top:6px}
+.copy a{color:var(--c2);text-decoration:underline;text-underline-offset:3px}
+.copy code{font-family:var(--mono)}
+.copy pre,.table-scroll{overflow-x:auto;margin:0 0 18px;font-size:15px;line-height:1.5}
+.copy pre{padding:12px 16px;border-left:2px solid var(--c1);background:#89774a0d}
+.copy table{width:100%;min-width:23em;border-spacing:0;font-variant-numeric:tabular-nums}
+.copy :is(th,td){padding:7px 10px;text-align:start;vertical-align:top;border-bottom:var(--hairline)}
+.copy tbody th{min-width:8em;font-weight:400}
+/* Keep the task or metric beside the three workflow scores while scrolling. */
+.copy th:nth-last-child(4){position:sticky;inset-inline-start:0;background:var(--paper)}
 .paper-nav{border-top:var(--hairline);padding-top:12px;color:var(--mute)}
 .paper-nav a{padding-block:7px}
 @media(min-width:736px){

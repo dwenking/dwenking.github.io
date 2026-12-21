@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blog — Wenqian Deng</title>
-<meta name="description" content="Sample posts by Wenqian Deng on software tools, databases, AI agents and reading research papers.">
+<meta name="description" content="Posts by Wenqian Deng on software tools, databases, AI agents and reading research papers.">
 <meta property="og:title" content="Blog — Wenqian Deng">
 <meta property="og:url" content="https://dwenking.github.io/blog/">
 <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
-<link rel="stylesheet" href="/style.css?v=37">
+<link rel="stylesheet" href="/style.css?v=38">
 <script src="/site.js" defer></script>
 </head>
 <body>
@@ -21,6 +21,7 @@
         <section class="year-group" aria-label="2026">
           <h2 class="year">2026</h2>
           <ol>
+            <li><a href="#orca-agent-workflow"><time datetime="2026-12-21">12.21</time><span class="name"><em>How I Use Orca to Coordinate Coding Agents</em></span></a></li>
             <li><a href="#diff"><time datetime="2026-12-12">12.12</time><span class="name"><em>How I read a diff written by an agent</em></span></a></li>
             <li><a href="#oracle"><time datetime="2026-11-23">11.23</time><span class="name"><em>One query, two ways to catch a bug</em></span></a></li>
             <li><a href="#context"><time datetime="2026-10-09">10.09</time><span class="name"><em>What belongs in an agent’s context?</em></span></a></li>
@@ -70,6 +71,477 @@
         </svg>
       </button>
     </div>
+    <article id="orca-agent-workflow" class="essay" tabindex="-1" aria-labelledby="heading-orca-agent-workflow">
+      <header><h1 id="heading-orca-agent-workflow" data-zh="基于 Orca 的 Agent 编程工作流">How I Use Orca to Coordinate Coding Agents</h1></header>
+      <div class="imprint"><time datetime="2026-12-21">2026.12.21</time><span>AI AGENTS</span></div>
+      <div class="copy" tabindex="0" role="region" aria-labelledby="heading-orca-agent-workflow">
+        <p data-zh="从单一Harness session -&gt; 多 session 交互 -&gt; 自定义subagent基础工作流 -&gt; 基于 Orca cli 搭建的共享内存多agent机制。">I started with a single session in a coding agent harness. Then I had several sessions work together. I built a basic workflow with custom subagents and eventually used the Orca CLI to give multiple agents a shared memory.</p>
+        <h2 id="orca-background" data-zh="1. 背景">1. Background</h2>
+        <pre tabindex="0" role="region" aria-labelledby="orca-background"><code data-zh="User
+  ↓
+Manager
+  ├── Developer  → 实现功能
+  ├── Reviewer   → 审查代码
+  ├── Developer  → 修复问题
+  ├── Reviewer   → 再次审查
+  └── Cleaner    → 清理冗余代码
+  ↓
+Delivery">User
+  ↓
+Manager
+  ├── Developer  → Implement the feature
+  ├── Reviewer   → Review the code
+  ├── Developer  → Fix the issues
+  ├── Reviewer   → Review the changes again
+  └── Cleaner    → Remove redundant code
+  ↓
+Delivery</code></pre>
+        <p data-zh="原始工作流依靠 manager agent派发subagent进行开发，等待subagent开发结束后开启reviewer，再进行沟通对话和转述。带来几个痛点：">In the original workflow, a Manager agent assigned development work to a subagent. The Manager waited for the Developer to finish, started a Reviewer, and then relayed questions and feedback between them. Three problems stood out.</p>
+        <ul>
+          <li><span lang="en"><strong>Serial execution.</strong> The Reviewer had to wait for the Developer to finish. Only then could it start reading the requirements, studying the code, and working through the business logic. All of that had to happen before the review could begin.</span><span lang="zh-CN">串行：Reviewer 必须等待 Developer 完成开发后才会启动。启动之后，还需要重新理解需求、阅读代码、分析业务逻辑，才能正式开始 Review。</span></li>
+          <li><span lang="en"><strong>Information loss.</strong> The agents ran on the same machine and shared a file system. Yet they exchanged large amounts of information by repeatedly sending each other messages in natural language.</span><span lang="zh-CN">信息损耗：Agent 明明运行在同一台机器上，拥有共享文件系统，却依然依靠反复发送自然语言消息来交换大量信息。</span></li>
+          <li><span lang="en"><strong>Anchoring bias.</strong> By the time the Reviewer joined, the Developer had already produced a complete solution. Even when we used a different model for the Reviewer, it tended to follow the Developer’s line of reasoning.</span><span lang="zh-CN">锚定效应：Reviewer 启动时，Developer 已经提供了一套完整的实现方案。这很容易产生锚定效应（Anchoring Bias）。Reviewer 会倾向于沿着现有实现的思路检查，即使使用不同的模型。</span></li>
+        </ul>
+        <p id="orca-goals" data-zh="从第一性原理总结：">We went back to first principles and asked what we wanted from a better workflow.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-goals">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="维度">Dimension</th>
+                <th scope="col" data-zh="原始工作流的问题">Problem with the original workflow</th>
+                <th scope="col" data-zh="我们希望达到的状态">What we wanted</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-zh="时间">Time</th>
+                <td data-zh="各角色串行等待">Each role waits its turn</td>
+                <td data-zh="独立工作尽可能并行">Run independent work in parallel wherever possible</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="通信">Communication</th>
+                <td data-zh="Manager 中转所有信息">The Manager relays everything</td>
+                <td data-zh="共享事实，直接协作">Share the facts and collaborate directly</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="认知">Reasoning</th>
+                <td data-zh="多个 Agent 围绕同一份答案思考">Several agents reason from the same answer</td>
+                <td data-zh="独立思考，交叉验证">Think independently and check each other’s work</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-zh="基于此，我们提出新范式的Agent开发工作流。">Those goals shaped our new workflow for coding with agents.</p>
+        <h2 data-zh="2. 核心理念">2. Core ideas</h2>
+        <h3 id="orca-blackboard" data-zh="2.1 Shared Blackboard">2.1 Shared blackboard</h3>
+        <p data-zh="一套针对开发流程的协议：">We agreed on a protocol for recording work as development progresses.</p>
+        <pre tabindex="0" role="region" aria-labelledby="orca-blackboard"><code data-zh="~/.agent-bus/&lt;repo&gt;/&lt;task&gt;/
+├── PROGRESS.md # 由Manager维护，需求、验收标准、约束和整体进度
+├── STATE.json # 工作区、分支和代码版本等机械信息
+├── DECISION.md # 由Manager维护，保存共识的决策信息
+└── tracks/
+    ├── a/
+    │   ├── HANDOFF.md # 实现方案、代码变更和验证结果
+    │   ├── REVIEW.md # 评审发现、证据和修改建议
+    │   └── POSITION.md # 对技术分歧的回应和最终建议
+    └── b/
+        ├── HANDOFF.md
+        ├── REVIEW.md
+        └── POSITION.md
+">~/.agent-bus/&lt;repo&gt;/&lt;task&gt;/
+├── PROGRESS.md    # Manager records requirements, acceptance criteria, constraints and progress
+├── STATE.json     # Workspaces, branches and code revisions
+├── DECISION.md    # Manager records agreed decisions
+└── tracks/
+    ├── a/
+    │   ├── HANDOFF.md   # Approach, changes and verification results
+    │   ├── REVIEW.md    # Findings, evidence and suggested changes
+    │   └── POSITION.md  # Responses to disagreements and final recommendations
+    └── b/
+        ├── HANDOFF.md
+        ├── REVIEW.md
+        └── POSITION.md</code></pre>
+        <h3 id="orca-parallel" data-zh="2.2 Parallel Implementation">2.2 Parallel implementation</h3>
+        <p data-zh="Reviewer提前开始思考问题：">The Reviewer can start thinking about the problem while the Developer writes code.</p>
+        <pre tabindex="0" role="region" aria-labelledby="orca-parallel"><code data-zh="Developer   ████████████████████
+Reviewer    ░░░░░░░░            ████████
+            ────────────────────────────→
+
+░ 独立分析    █ 实现或正式评审">Developer   ████████████████████
+Reviewer    ░░░░░░░░            ████████
+            ────────────────────────────→
+
+░ Independent analysis    █ Implementation or formal review</code></pre>
+        <h3 data-zh="2.3 Dual-Track Implementation">2.3 Dual-track implementation</h3>
+        <p data-zh="为了更好的利用多模型的不同思路，我们让两个 Agent 使用不同的模型，在独立的 Git Worktree 中，从相同的代码基线出发，实现同一个 Feature。在这个模式下，我们取消了固定的 Developer 和 Reviewer 身份。两个 Agent 地位对等，同时承担 Developer 和 Reviewer 的职责。">Different models often approach the same problem in different ways. To take advantage of that, we give two agents the same feature and the same starting commit. Each uses a different model and works in a separate Git worktree. Both agents have equal standing. Each implements the feature and reviews the other’s work.</p>
+        <h2 data-zh="3. 遇到的问题">3. Problems we ran into</h2>
+        <h3 data-zh="3.1 重复造轮子导致系统冗余">3.1 Rebuilding tools we already had</h3>
+        <p><span data-zh="使用 Agent 开发工具时，有一个很容易被忽视的问题：">One cost is easy to overlook when coding with agents. </span><strong data-zh="当编写代码的成本足够低时，我们很容易低估维护这些代码的成本。">When writing code gets cheap, it’s easy to underestimate how much it will cost to maintain.</strong><span data-zh=" 在最初实现 Dual-Track 工作流的时候，我们编写了一套 CLI，用于管理两个 Agent 的执行过程。最开始，它的职责非常简单，创建两个独立的 Git Worktree，启动两个不同的模型，然后等待双方完成开发。"> When we first built the dual-track workflow, we wrote a CLI to coordinate the two agents. At first it had a simple job. It created two Git worktrees, started two different models, and waited for both to finish.</span></p>
+        <p data-zh="但随着实际使用，越来越多的问题需要处理。">As we used it, more questions came up.</p>
+        <ul>
+          <li data-zh="如何判断一个 Agent 是否还在运行？">How do we tell whether an agent is still running?</li>
+          <li data-zh="如何判断一次任务派发是否成功？">How do we know whether an agent received its assignment?</li>
+          <li data-zh="如果某个 Agent 异常退出，如何恢复之前的工作？">If an agent exits unexpectedly, how do we recover its work?</li>
+          <li data-zh="如果 Manager 自己的会话中断，如何恢复整个任务的状态？">If the Manager’s own session ends abruptly, how do we recover the state of the whole task?</li>
+          <li data-zh="如何避免同一个任务被重复派发？">How do we avoid assigning the same task twice?</li>
+        </ul>
+        <p data-zh="Agent 可以在几分钟内实现一个新的状态机，却未必会主动发现现有基础设施已经解决了相同的问题。因此，在让 Agent 开始实现一个新的工具之前，一个值得优先回答的问题是：现有工具已经提供了哪些能力？我们真正缺少的是什么？">An agent can build a new state machine in minutes. It may never check whether the existing infrastructure already solves the problem. Before asking an agent to build another tool, I’d start with two questions. What can our current tools already do? What do we still need?</p>
+        <p><strong data-zh="解决方案：">What we changed.</strong><span data-zh=" 使用Orca自带的cli，支持Agent启动、运行状态管理、Agent通信、任务完成通知、异常恢复。"> We switched to Orca’s built-in CLI to start agents, track their status, exchange messages, receive completion notifications, and recover from failures.</span></p>
+        <h3 data-zh="3.2 多 Agent 工作流中的故障恢复与降级">3.2 Recovery and graceful degradation in a multi-agent workflow</h3>
+        <p data-zh="在最初设计 Dual-Track 工作流时，我们做了一个比较理想化的假设，即所有 Agent 都能够稳定运行，直到完成各自的任务。但随着 Agent 执行的任务越来越复杂，单次任务的运行时间从几分钟增长到几个小时，我们开始频繁遇到各种异常情况。">When we designed the dual-track workflow, we assumed that every agent would keep running until it finished its assignment. As the tasks grew more complex, a run that once took a few minutes could last several hours. Interruptions became common.</p>
+        <ul>
+          <li data-zh="模型服务暂时不可用。">A model provider was temporarily unavailable.</li>
+          <li data-zh="API 请求超时或触发限流。">An API request timed out or hit a rate limit.</li>
+          <li data-zh="网络连接中断。">The network connection dropped.</li>
+          <li data-zh="Agent 进程异常退出。">An agent process exited unexpectedly.</li>
+          <li data-zh="甚至只是因为我合上了 MacBook，导致正在执行的任务中断。">Sometimes all it took to interrupt a running task was for me to close my MacBook.</li>
+        </ul>
+        <p data-zh="在单 Agent 模式下，这些问题通常只需要重新启动 Agent，继续之前的工作即可。但在多 Agent 协作模式下，一个 Agent 的异常可能导致整个工作流停滞。">With one agent, we could usually restart it and pick up where we left off. With several agents working together, a single failure could stall the whole workflow.</p>
+        <h4 id="orca-worker" data-zh="3.2.1 Worker Failure">3.2.1 Worker failure</h4>
+        <p><strong data-zh="解决方案：">What we changed.</strong><span data-zh=" 动态调整双轨执行方式，让 Manager 负责兜底。Manager 可以根据两个 Agent 的实际执行情况调整后续策略。"> We gave the Manager responsibility for recovery. It can adjust the plan as the two tracks progress.</span></p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-worker">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="情况">Situation</th>
+                <th scope="col" data-zh="处理方式">How the Manager responds</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row" data-zh="双方正常开发">Both agents are making progress</th><td data-zh="继续独立实现">Let them continue independently</td></tr>
+              <tr><th scope="row" data-zh="一方提前完成">One finishes early</th><td data-zh="进行自我验证、补充测试和代码简化">Have it verify its work, add tests, and simplify the code</td></tr>
+              <tr><th scope="row" data-zh="一方明显落后">One falls well behind</th><td data-zh="评估继续独立实现的收益">Reassess the value of continuing both implementations</td></tr>
+              <tr><th scope="row" data-zh="一方意外中断">One stops unexpectedly</th><td data-zh="保留工作区，从已有进度恢复">Preserve its workspace and resume from the progress it made</td></tr>
+              <tr>
+                <th scope="row" data-zh="一方持续不可用">One remains unavailable</th>
+                <td data-zh="在获得必要授权后，更换执行模型">Switch to another model after obtaining the necessary authorization</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="第二份实现的剩余成本过高">Finishing the second implementation would cost too much</th>
+                <td data-zh="考虑将另一方转为独立 Reviewer">Consider asking that agent to serve as an independent Reviewer</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h4 id="orca-manager" data-zh="3.2.2 Manager Failure">3.2.2 Manager failure</h4>
+        <p data-zh="假设 Manager A 由于模型服务不可用而中断，我们仍然可以通过以下信息重建任务的执行状态。">Suppose Manager A loses access to its model provider. We can still reconstruct the state of the task from the records that survive the interruption.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-manager">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="信息来源">Source</th>
+                <th scope="col" data-zh="可以恢复的内容">What we can recover</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>PROGRESS.md</code></th>
+                <td data-zh="当前需求、产品共识、验收标准及任务进度">Current requirements, agreed product decisions, acceptance criteria, and progress</td>
+              </tr>
+              <tr><th scope="row"><code>HANDOFF.md</code></th><td data-zh="Developer 已完成的工作及验证结果">Work that the Developer completed and the results of its checks</td></tr>
+              <tr><th scope="row"><code>REVIEW.md</code></th><td data-zh="已发现的问题及评审结论">Issues that the Reviewer found and its verdict</td></tr>
+              <tr><th scope="row"><code>POSITION.md</code></th><td data-zh="Agent 之间的技术讨论和共识">Technical discussions between agents and the agreements they reached</td></tr>
+              <tr><th scope="row">Orca Run / Task</th><td data-zh="已派发任务及 Worker 的实际运行状态">Assignments and the actual status of each worker</td></tr>
+              <tr><th scope="row">Git / Worktree</th><td data-zh="真实的代码变更和历史版本">The code changes and revision history</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-zh="新的 Manager 接管任务时，可以通过读取这些持久化信息，重新建立对当前任务的理解，并从上一次有效的执行阶段继续工作。">A new Manager can read these records, work out where things stand, and resume from the last valid stage.</p>
+        <h3 id="orca-branches" data-zh="3.3 Blackboard传递导致讨论中设计信息丢失">3.3 Design decisions lost on the way to the blackboard</h3>
+        <p data-zh="这是整个工作流中一个更加隐蔽的问题。">This problem was harder to spot.</p>
+        <p data-zh="引入 Shared Blackboard 之后，我们解决了 Agent 之间大量重复通信的问题。Manager 将需求和设计决策整理到 Specification 中，Developer 和 Reviewer 读取同一份文档，独立开展工作。">The shared blackboard cut down on repeated messages. The Manager wrote the requirements and design decisions into a specification. The Developer and Reviewer read the same document and worked independently.</p>
+        <p><span data-zh="但实际使用过程中，我逐渐发现一个现象。">Over time I noticed a pattern. </span><strong data-zh="明明已经和 Manager 讨论并确认过的设计，在最终实现中却经常消失。">Design decisions that I had discussed and confirmed with the Manager often disappeared from the finished product.</strong></p>
+        <p data-zh="举一个实际开发中的例子。我们曾经设计了一个审批弹窗，用于展示未来 12 个月的人力分配情况。设计稿中的月份采用单行排列，包含明确的财年范围，同时通过不同的视觉权重区分活跃月份和非活跃月份。Manager 在 Specification 中将其概括为：Compact 12-month window boxes。最终 Developer 实现了一个两行六列的月份布局。">In one project, we designed an approval dialog that showed staffing allocations for the next 12 months. All 12 months sat in one row. The design showed the fiscal year range clearly and gave active months more visual weight than inactive ones. In the specification, the Manager summarized this as “Compact 12-month window boxes.” The Developer built two rows of six.</p>
+        <p data-zh="从文字需求来看，这个实现完全可以被解释为符合要求。功能测试也可以正常通过。然而，当我们将实际页面和原始设计稿放在一起时，差异就非常明显了。进一步检查 Agent 的执行记录后，我们发现 Manager 实际上已经提供了设计稿链接，Developer 也搜索过原型的 HTML 源码，但没有找到它实际查看渲染后设计稿的证据。首轮 E2E 验收同样遗漏了直接的视觉对照。">The result fit the written description and could pass the functional tests. The difference was obvious as soon as we placed the page beside the original design. When we looked through the agents’ records, we saw that the Manager had supplied a link to the design. The Developer had searched the HTML source of the prototype. We found no evidence that it had looked at the rendered page. The first round of end-to-end testing had also skipped that visual comparison.</p>
+        <p data-zh="另一个更加复杂的情况是，一个 Feature 可能经历多个开发分支。例如，我们在 Loan &amp; Borrow 功能的开发过程中，曾经决定重写后端领域模型，但此前已经花费大量时间打磨并确认了前端 UI。">Things get more complicated when a feature spans several branches. While working on Loan &amp; Borrow, for example, we decided to rewrite the domain model on the backend. By then, we had already spent a lot of time refining and approving the UI.</p>
+        <pre tabindex="0" role="region" aria-labelledby="orca-branches"><code>Branch A
+├── Backend A       ✗
+└── UI A            ✓
+
+Branch B
+├── Backend B       ✓
+└── UI B            ✗
+
+Prototype C
+└── New Interaction ✓</code></pre>
+        <p id="orca-combination" data-zh="此时，我们真正想要的产品是：">The product that we wanted combined parts of all three.</p>
+        <pre tabindex="0" role="region" aria-labelledby="orca-combination"><code>Final Implementation
+├── Backend B
+├── UI A
+└── New Interaction C</code></pre>
+        <p><span data-zh="没有任何一个现有分支能够独立代表最终的产品需求。如果 Manager 只是要求 Developer 从最新的 ">No single branch represented the full set of requirements. If the Manager simply told the Developer to start again from the latest </span><code>develop</code><span data-zh=" 分支重新开始实现，那么此前已经确认过的 UI 成果就很容易被遗漏。"> branch, we could easily lose the UI work that we had already approved.</span></p>
+        <p id="orca-baselines" data-zh="这让我们开始区分两个不同的概念：">That experience led us to distinguish between two baselines.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-baselines">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="维度">Dimension</th>
+                <th scope="col" data-zh="Code Baseline">Code baseline</th>
+                <th scope="col" data-zh="Product Baseline">Product baseline</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-zh="含义">Meaning</th>
+                <td data-zh="代码基线">The starting version of the code</td>
+                <td data-zh="产品基线">The set of agreed product decisions</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="回答的问题">Question</th>
+                <td data-zh="从哪里开始开发？">Where do we start development?</td>
+                <td data-zh="已经确认了哪些产品决策？">Which product decisions have we confirmed?</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="来源">Sources</th>
+                <td data-zh="Git Branch / Commit">Git branch or commit</td>
+                <td data-zh="历史实现、设计稿、用户决策">Earlier implementations, designs, and user decisions</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="演进方式">How it evolves</th>
+                <td data-zh="Merge、Rebase、Rewrite">Merge, rebase, rewrite</td>
+                <td data-zh="Preserve、Change、Retire">Preserve, change, retire</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <p lang="en"><strong>What we changed.</strong> We added an internal check to the Manager’s workflow. Whenever a user starts, resumes, or adjusts a development task, the Manager revisits the latest agreements before work begins.</p>
+          <p lang="zh-CN"><strong>解决方案：</strong></p>
+          <p lang="zh-CN">我们在 Manager 的工作流中增加了一个执行前的内部检查步骤。每当用户手动启动、继续或者调整一个开发任务时，Manager 都需要重新审视当前最新的共识。具体包括：</p>
+        </div>
+        <ol>
+          <li data-zh="用户最近确认了哪些需求和设计决策？">Which requirements and design decisions has the user confirmed most recently?</li>
+          <li data-zh="哪些历史实现需要继续保留？">Which parts of earlier implementations should we keep?</li>
+          <li data-zh="哪些已有行为需要修改？">Which existing behaviors should change?</li>
+          <li data-zh="哪些旧需求已经被明确废弃？">Which earlier requirements has the user explicitly retired?</li>
+          <li data-zh="最终应该依据哪些原始资料进行验收？">Which original sources should we use to judge the result?</li>
+        </ol>
+        <p data-zh="Manager 随后更新现有的 Specification，消除其中已经过期或互相矛盾的描述，并同步修正验收标准。">The Manager then updates the existing specification, removes outdated or contradictory statements, and revises the acceptance criteria to match.</p>
+        <p id="orca-visual" data-zh="对于涉及 UI 的任务，我们还要求 Developer 和 Reviewer 直接查看原始设计资料，并在 E2E 阶段进行相同页面状态和视口下的视觉对照。">For UI work, we also require the Developer and Reviewer to look at the original designs directly. During end-to-end testing, we compare the rendered views at the same viewport size and in the same page state.</p>
+        <pre tabindex="0" role="region" aria-labelledby="orca-visual"><code>Approved Design     Previous UI      Current UI
+       │                 │                │
+       └─────────────────┼────────────────┘
+                         ▼
+                 Visual Comparison</code></pre>
+        <h2 data-zh="4. 最佳实践">4. Best practices</h2>
+        <h3 id="orca-models" data-zh="4.1 多模型范式">4.1 Choosing how to use multiple models</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-models">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="任务类型">Task</th>
+                <th scope="col" data-zh="推荐模式">Recommended workflow</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row" data-zh="简单 Bug Fix">A simple bug fix</th><td>Single</td></tr>
+              <tr><th scope="row" data-zh="UI 调整、样式优化">A UI adjustment or styling change</th><td>Single</td></tr>
+              <tr><th scope="row" data-zh="已有业务逻辑的局部修改">A local change to existing business logic</th><td>Single</td></tr>
+              <tr><th scope="row" data-zh="需求明确的新功能">A new feature with clear requirements</th><td>Single</td></tr>
+              <tr><th scope="row" data-zh="复杂业务规则的重新设计">A redesign of complex business rules</th><td>Dual</td></tr>
+              <tr><th scope="row" data-zh="数据模型或核心架构调整">A change to the data model or core architecture</th><td>Dual</td></tr>
+              <tr><th scope="row" data-zh="涉及多个模块的高风险重构">A high-risk refactor across several modules</th><td>Dual</td></tr>
+              <tr><th scope="row" data-zh="存在多种合理实现路径，且难以提前判断优劣">Several plausible approaches with no clear winner upfront</th><td>Dual</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="orca-evaluation">4.2 Evaluation</h3>
+        <p data-zh="每次任务结束后，Manager 根据实际执行记录整理以下指标。">At the end of each task, the Manager uses the records from the run to compile these measures.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-evaluation">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="指标">Metric</th>
+                <th scope="col" data-zh="记录内容">What we record</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Workflow</th><td data-zh="使用的工作流、版本和执行结果">Which workflow and version we used, and how the run ended</td></tr>
+              <tr><th scope="row">Time to First Candidate</th><td data-zh="从开始开发到首次交付的时间">Time from the start of development to the first handoff</td></tr>
+              <tr><th scope="row">Time to Approval</th><td data-zh="从开始开发到最终独立评审通过的时间">Time from the start of development to final approval by an independent reviewer</td></tr>
+              <tr><th scope="row">Confirmed Defects</th><td data-zh="已确认并去重的缺陷">Confirmed defects, counting each one once</td></tr>
+              <tr><th scope="row">Verification Gaps</th><td data-zh="遗漏或失败的必要检查">Required checks that failed or never ran</td></tr>
+              <tr><th scope="row">Human Interventions</th><td data-zh="需要人工介入的环节">Points where a person had to intervene</td></tr>
+              <tr><th scope="row">Execution Failures</th><td data-zh="模型、网络和调度故障">Failures involving a model, the network, or task scheduling</td></tr>
+              <tr><th scope="row">Escaped Defects</th><td data-zh="交付之后才发现的问题">Problems first discovered after delivery</td></tr>
+              <tr><th scope="row">Improvement</th><td data-zh="基于本次证据提出的改进建议">A proposed improvement based on evidence from this run</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="orca-experiments" data-zh="5. 实验数据">5. Experimental results</h2>
+        <div>
+          <p lang="en">We chose two public tasks from <a href="https://github.com/scaleapi/SWE-bench_Pro-os/tree/v2.0.0/v2">SWE-bench Pro V2</a>. One added an API for editing chat messages in NodeBB. The other standardized the input format for entries in Open Library reading lists. We ran all three workflows on each task, starting from the same code for that task.</p>
+          <p lang="en">Next, we chose one <a href="https://github.com/scaleapi/SWE-bench_Pro-os/blob/v2.0.0/v2/hard51_ids.txt">HARD-51 task</a> from each of the same two repositories and ran six more trials. We kept the initial and final patches and the results of a blind static review. We ran follow-up development only on the first two tasks. For that stage, we used the same model and development process, started each run with a fresh context, and hid which workflow had produced the original patch.</p>
+          <p lang="zh-CN">我们从 <a href="https://github.com/scaleapi/SWE-bench_Pro-os/tree/v2.0.0/v2">SWE-bench Pro V2</a> 选了两道公开题。一道给 NodeBB 加聊天消息编辑接口，另一道统一 Open Library 书单条目的输入格式。每道题都从同一份代码开始，分别跑三种流程。
+随后从同两个仓库各选一道 <a href="https://github.com/scaleapi/SWE-bench_Pro-os/blob/v2.0.0/v2/hard51_ids.txt">HARD-51 题目</a>，再跑六场，保留初稿、终稿和匿名静态评审。追加开发只覆盖最初两题。全部使用相同模型、全新上下文、相同开发流程，并隐藏原始工作流身份。</p>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-experiments">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="组别">Group</th>
+                <th scope="col" data-zh="开发与评审如何配合">How development and review worked</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-zh="A · 旧版串行">A · Original serial workflow</th>
+                <td data-zh="开发交付后启动独立评审，Manager 转述反馈，固定安排 Cleaner，最后复核">An independent Reviewer started after the Developer handed off the work. The Manager relayed feedback. A Cleaner always ran before the final review.</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="B · 新版单轨">B · New single-track workflow</th>
+                <td data-zh="一人开发，另一人同时阅读需求和原始代码，拿到候选后正式评审，按需清理">One agent implemented the change while another studied the requirements and original code. Formal review began at handoff. Cleanup ran as needed.</td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="C · 双轨">C · Dual-track workflow</th>
+                <td data-zh="两人独立实现，互审后选择一份，由一方修订，另一方终审">Two agents implemented the change independently, reviewed each other’s work, and selected one version. One agent revised it and the other performed the final review.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="orca-time">5.1 Time</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-time">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="批次">Batch</th>
+                <th scope="col" data-zh="任务">Task</th>
+                <th scope="col" data-zh="A 旧版串行">A · Serial</th>
+                <th scope="col" data-zh="B 新版单轨">B · Single-track</th>
+                <th scope="col" data-zh="C 双轨">C · Dual-track</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-zh="原题">Original</td>
+                <th scope="row" data-zh="NodeBB 聊天消息编辑">NodeBB chat message editing</th>
+                <td>14:29</td>
+                <td><strong>11:10</strong></td>
+                <td>11:31</td>
+              </tr>
+              <tr>
+                <td data-zh="原题">Original</td>
+                <th scope="row" data-zh="Open Library 书单条目转换">Open Library list entry conversion</th>
+                <td>14:40</td>
+                <td>13:12</td>
+                <td><strong>10:52</strong></td>
+              </tr>
+              <tr>
+                <td></td>
+                <th scope="row"><strong data-zh="原题合计">Original total</strong></th>
+                <td><strong>29:09</strong></td>
+                <td><strong>24:22</strong></td>
+                <td><strong>22:23</strong></td>
+              </tr>
+              <tr><td>HARD-51</td><th scope="row" data-zh="NodeBB 图片清理">NodeBB image cleanup</th><td>28:00</td><td><strong>14:34</strong></td><td>19:31</td></tr>
+              <tr>
+                <td>HARD-51</td>
+                <th scope="row" data-zh="Open Library 搜索索引重构">Open Library search index refactor</th>
+                <td>17:53</td>
+                <td><strong>17:22</strong></td>
+                <td>18:34</td>
+              </tr>
+              <tr>
+                <td></td>
+                <th scope="row"><strong data-zh="难题合计">HARD-51 total</strong></th>
+                <td><strong>45:53</strong></td>
+                <td><strong>31:56</strong></td>
+                <td><strong>38:05</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="orca-correctness">5.2 Correctness</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-correctness">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="指标">Metric</th>
+                <th scope="col" data-zh="A 旧版串行">A · Serial</th>
+                <th scope="col" data-zh="B 新版单轨">B · Single-track</th>
+                <th scope="col" data-zh="C 双轨">C · Dual-track</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row" data-zh="按时交付且通过官方评分（4 题）">Delivered on time and passed official grading (4 tasks)</th><td>4/4</td><td>4/4</td><td>4/4</td></tr>
+              <tr><th scope="row" data-zh="同题最早交付（4 题）">First to deliver on the same task (4 tasks)</th><td>0/4</td><td><strong>3/4</strong></td><td>1/4</td></tr>
+              <tr>
+                <th scope="row" data-zh="终稿通过的补充检查（原题 41 项）">Additional checks passed by the final patch (41 checks on the original tasks)</th>
+                <td>34/41</td>
+                <td>36/41</td>
+                <td><strong>39/41</strong></td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="同题生产代码增删最少（4 题）">Fewest lines added or removed in production code (4 tasks)</th>
+                <td>0/4</td>
+                <td>1/4</td>
+                <td><strong>3/4</strong></td>
+              </tr>
+              <tr>
+                <th scope="row" data-zh="匿名评审综合获选（每组参与 16 次比较）">Overall wins in blind review (16 comparisons per group)</th>
+                <td>6/16</td>
+                <td>6/16</td>
+                <td><strong>12/16</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="orca-maintainability">5.3 Maintainability</h3>
+        <p data-zh="我们隐藏工作流标签，让两位使用相同模型的评审者独立阅读题面、补丁和测试。每份终稿都和另外两份各比一次，两位评审者看到的顺序和左右位置相反。">We hid the workflow labels. Two reviewers using the same model independently read the task descriptions, patches, and tests. Each reviewer compared every final patch with each of the other two. We reversed both the presentation order and the left and right positions for the second reviewer.</p>
+        <p data-zh="每组每个维度都参与 16 次比较。分项允许平局，平局时双方都不计为获选。综合偏好由评审者另行给出，各项票数不相加。">Each group took part in 16 comparisons per criterion. A tie on an individual criterion counted as a win for neither side. Reviewers also chose an overall favorite separately. We did not add up the votes across criteria.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-maintainability">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="匿名评审获选次数">Wins in blind review</th>
+                <th scope="col" data-zh="A 旧版串行">A · Serial</th>
+                <th scope="col" data-zh="B 新版单轨">B · Single-track</th>
+                <th scope="col" data-zh="C 双轨">C · Dual-track</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row" data-zh="简洁与复用">Simplicity and reuse</th><td>4/16</td><td><strong>10/16</strong></td><td>6/16</td></tr>
+              <tr><th scope="row" data-zh="改动范围与接口兼容性">Scope of changes and interface compatibility</th><td>3/16</td><td>7/16</td><td><strong>12/16</strong></td></tr>
+              <tr><th scope="row" data-zh="后续修改与测试清晰度">Clarity of follow-up changes and tests</th><td>9/16</td><td>3/16</td><td><strong>10/16</strong></td></tr>
+              <tr>
+                <th scope="row"><strong data-zh="综合偏好">Overall preference</strong></th>
+                <td><strong>6/16</strong></td>
+                <td><strong>6/16</strong></td>
+                <td><strong>12/16</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="orca-summary" data-zh="5.4 总览">5.4 Summary</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orca-summary">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-zh="Metrics">Metric</th>
+                <th scope="col" data-zh="A 旧版串行">A · Serial</th>
+                <th scope="col" data-zh="B 新版单轨">B · Single-track</th>
+                <th scope="col" data-zh="C 双轨">C · Dual-track</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row" data-zh="官方测试通过">Passed official tests</th><td>4/4</td><td>4/4</td><td>4/4</td></tr>
+              <tr><th scope="row" data-zh="同题最早交付">First to deliver on the same task</th><td>0/4</td><td><strong>3/4</strong></td><td>1/4</td></tr>
+              <tr><th scope="row" data-zh="评审前补充检查">Additional checks passed before review</th><td>28/41</td><td>36/41</td><td><strong>38/41</strong></td></tr>
+              <tr><th scope="row" data-zh="评审后补充检查">Additional checks passed after review</th><td>34/41</td><td>36/41</td><td><strong>39/41</strong></td></tr>
+              <tr><th scope="row" data-zh="评审新增通过项">Extra checks passed after review</th><td><strong>6</strong></td><td>0</td><td>1</td></tr>
+              <tr><th scope="row" data-zh="生产代码改动最少">Fewest changes to production code</th><td>0/4</td><td>1/4</td><td><strong>3/4</strong></td></tr>
+              <tr><th scope="row" data-zh="简洁与复用盲评获选">Wins for simplicity and reuse</th><td>4/16</td><td><strong>10/16</strong></td><td>6/16</td></tr>
+              <tr><th scope="row" data-zh="可维护性与测试盲评获选">Wins for maintainability and testing</th><td>9/16</td><td>3/16</td><td><strong>10/16</strong></td></tr>
+              <tr><th scope="row" data-zh="综合盲评获选">Overall wins in blind review</th><td>6/16</td><td>6/16</td><td><strong>12/16</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <nav class="paper-nav" aria-label="Article navigation">
+        <span>01 / 23</span>
+        <a href="#diff">OLDER POST →</a>
+      </nav>
+    </article>
     <article id="diff" class="essay" tabindex="-1" aria-labelledby="heading-diff">
       <header><h1 id="heading-diff" data-zh="我如何审阅 AI 智能体提交的代码改动">How I read a diff written by an agent</h1></header>
       <div class="imprint"><time datetime="2026-12-12">2026.12.12</time><span>TOOLS</span><span class="sample">SAMPLE</span></div>
@@ -120,7 +592,7 @@
         <p data-zh="弄清楚现有数据会怎样，我就可以细读文案、看看布局了。扫一眼文件树只要几秒钟。有时，这几秒钟就会改变整场代码审阅的走向。">Once I understand what happens to existing data, I can read the copy and look at the layout. A file tree takes a few seconds to scan. Sometimes it changes the entire review.</p>
       </div>
       <nav class="paper-nav" aria-label="Article navigation">
-        <span>01 / 22</span>
+        <a href="#orca-agent-workflow">← NEWER POST</a>
         <a href="#oracle">OLDER POST →</a>
       </nav>
     </article>
@@ -428,7 +900,7 @@
       </div>
       <nav class="paper-nav" aria-label="Article navigation">
         <a href="#last-row">← NEWER POST</a>
-        <a href="#diff">LATEST POST →</a>
+        <a href="#orca-agent-workflow">LATEST POST →</a>
       </nav>
     </article>
   </div>
