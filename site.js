@@ -226,7 +226,7 @@ function setupReader(reader) {
   });
   document.addEventListener('keydown',event => {
     if (event.key !== 'Escape') return;
-    if (toggle.ariaExpanded === 'true') {
+    if (toggle.ariaExpanded === 'true' && toggle.offsetWidth) {
       toggle.ariaExpanded = 'false';
       toggle.focus();
     } else if (frame.classList.contains('reading')) exitReading();
