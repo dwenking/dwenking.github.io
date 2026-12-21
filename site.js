@@ -119,15 +119,22 @@ function setupReader(reader) {
 
   function highlight(item) {
     if (active === item) return;
-    active?.button.removeAttribute('aria-current');
     active = item;
-    active.button.setAttribute('aria-current','location');
+    updateOutline();
+  }
+  // Keep the exact passage for scroll restoration even when only its chapter is shown.
+  const currentButton = () => outline.querySelector('[aria-current]');
+  function updateOutline() {
+    const expanded = frame.classList.contains('reading');
+    const current = expanded ? active.button : active.chapter;
+    currentButton()?.removeAttribute('aria-current');
+    current.setAttribute('aria-current','location');
     const focused = outline.querySelector(':focus');
-    for (const {heading,chapter,button} of items) {
-      button.hidden = heading !== chapter && chapter !== active.chapter;
+    for (const {chapter,button} of items) {
+      button.hidden = button !== chapter && (!expanded || chapter !== active.chapter);
     }
-    if (focused?.hidden) active.button.focus({preventScroll:true});
-    active.button.scrollIntoView({block:'nearest'});
+    if (focused?.hidden) current.focus({preventScroll:true});
+    current.scrollIntoView({block:'nearest'});
   }
   function trackOutline() {
     if (!paper.isConnected || !items.length) return;
@@ -142,7 +149,7 @@ function setupReader(reader) {
   document.addEventListener('scroll',trackOutline);
   // Transfer focus only after the new layout and reading position are settled.
   function restoreOutlineFocus(focused) {
-    if (focused === toggle && !toggle.offsetWidth) active.button.focus({preventScroll:true});
+    if (focused === toggle && !toggle.offsetWidth) currentButton().focus({preventScroll:true});
     else if (outline.contains(focused) && !outline.offsetWidth) toggle.focus({preventScroll:true});
   }
   removeEventListener('resize',fit);
@@ -154,7 +161,7 @@ function setupReader(reader) {
   });
   toggle.addEventListener('click',() => {
     toggle.ariaExpanded = toggle.ariaExpanded === 'true' ? 'false' : 'true';
-    if (toggle.ariaExpanded === 'true') active.button.scrollIntoView({block:'nearest'});
+    if (toggle.ariaExpanded === 'true') currentButton().scrollIntoView({block:'nearest'});
   });
   function closeOutline(event) {
     if (toggle.ariaExpanded === 'true' && !toggle.contains(event.target) && !outline.contains(event.target)) {
@@ -207,6 +214,7 @@ function setupReader(reader) {
       fit();
       updateControls();
     });
+    updateOutline();
     restoreOutlineFocus(focused);
   }
   function exitReading() {
@@ -242,8 +250,8 @@ function setupReader(reader) {
     active = null;
     let chapter;
     items = [...copy.querySelectorAll('h2,h3,h4')].map(heading => {
-      if (heading.matches('h2')) chapter = heading;
       const button = document.createElement('button');
+      if (heading.matches('h2')) chapter = button;
       button.type = 'button';
       button.className = heading.localName;
       button.textContent = heading.textContent;
