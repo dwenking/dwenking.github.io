@@ -268,6 +268,26 @@ html:lang(en) .copy [lang="zh-CN"],html:lang(zh) .copy [lang="en"]{display:none}
 .reader-tools button:focus-visible{outline:2px solid var(--c2);outline-offset:-2px}
 .reader-tools .expand{margin-left:5px}
 .reader-tools svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#outline{position:absolute;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8c8069 transparent}
+.with-margin #outline{top:90px;bottom:28px;right:calc(50% + 41ch + 12px);width:min(228px,50% - 41ch - 20px)}
+#outline button{display:block;width:100%;padding:5px 3px 5px 6px;border:none;border-left:2px solid transparent;
+  background:none;color:var(--mute);font:14px/1.4 var(--sans);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+#outline button[hidden]{display:none}
+.with-margin #outline button{zoom:var(--outline-zoom);min-height:30px;padding-inline:4px 0;font-size:12px;hyphens:auto}
+#outline .h2{font-weight:600}
+#outline .h3{padding-left:9px}
+#outline .h4{padding-left:14px}
+#outline button[aria-current]{color:var(--c3);border-color:currentColor}
+#outline button:hover:not([aria-current]){color:var(--c1)}
+#outline button:focus-visible{outline:2px solid var(--c2);outline-offset:-2px}
+.with-margin [aria-controls="outline"]{display:none}
+.manuscript:not(.with-margin) #outline{display:none;z-index:2;top:100%;right:0;width:min(100%,22rem);zoom:var(--outline-zoom);
+  max-height:50svh;background:var(--paper);box-shadow:var(--shadow);padding:8px}
+.manuscript:not(.with-margin) .reader-tools:has([aria-expanded=true])+#outline{display:block}
+.manuscript:not(.with-margin) #outline button{min-height:44px}
+@media(min-width:736px){
+  .manuscript:not(.with-margin) .essay header{position:relative}
+}
 .reader,.directory,.copy{overflow-anchor:none}
 @media (pointer:coarse),(max-width:735px){
   .reader-tools button{min-width:44px;min-height:44px}
@@ -278,7 +298,7 @@ html:lang(en) .copy [lang="zh-CN"],html:lang(zh) .copy [lang="en"]{display:none}
 }
 @media(min-width:366px) and (max-width:610px){
   .essay header{display:flow-root}
-  .reader-tools{float:right;margin-left:10px}
+  .reader-tools{float:right;margin:-10px 0 -8px 10px}
 }
 @media(max-width:365px){
   .essay header{flex-direction:column;gap:8px}
@@ -294,6 +314,8 @@ html:has(.reading){overflow:hidden;scrollbar-gutter:auto}
 .reading .manuscript :is(.idx,.pin),.reading .expand path:first-child,
 .frame:not(.reading) .expand path:last-child{display:none}
 .reading .essay{min-height:0}
+.reading .with-margin #outline{top:clamp(90px,30vh,280px);right:calc(50% + 41ch + 24px);width:min(240px,50% - 41ch - 34px)}
+.reading .with-margin #outline button{font-size:14px}
 .reading .copy{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
 @media(max-height:450px){
   .reading .imprint{margin-block:6px 10px;padding-bottom:7px}

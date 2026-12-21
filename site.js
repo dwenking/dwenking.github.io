@@ -7,7 +7,13 @@ function fit() {
   if (innerWidth >= (tools ? 1001 : 1000)) {
     frame.style.zoom = Math.min(1,innerWidth/frame.offsetWidth,innerHeight/frame.offsetHeight);
   }
-  if (tools) tools.style.zoom = Math.max(1,0.8 / Number(frame.style.zoom));
+  if (tools) {
+    tools.style.zoom = Math.max(1,0.8 / Number(frame.style.zoom));
+    const paper = tools.closest('.manuscript');
+    const margin = tools.closest('.essay').getBoundingClientRect().left - paper.getBoundingClientRect().left;
+    paper.classList.toggle('with-margin',margin >= (frame.classList.contains('reading') ? 120 : 62));
+    paper.style.setProperty('--outline-zoom',getComputedStyle(tools).zoom);
+  }
 }
 
 function showPage() {
@@ -60,14 +66,16 @@ function setupReader(reader) {
   const paper = reader.querySelector('.manuscript');
   const tools = paper.querySelector('.reader-tools');
   const expand = tools.querySelector('.expand');
+  const outline = paper.querySelector('#outline');
+  const toggle = tools.querySelector('[aria-controls="outline"]');
   const languages = tools.querySelectorAll('button[lang]');
   const labels = {
     'BLOG INDEX':'文章目录', '← HOME':'← 首页', 'AI AGENTS':'AI 智能体', Blog:'博客',
-    'Post index':'文章目录', 'Posts by year':'按年份浏览',
+    'Post index':'文章目录', 'Posts by year':'按年份浏览', 'Article outline':'本文大纲',
     'Read full screen':'全屏阅读', 'Exit full screen':'退出全屏'
   };
   const preference = 'blog-reader-language';
-  let post, language = 'en';
+  let post, copy, header, active, items = [], language = 'en';
   try { if (localStorage.getItem(preference) === 'zh-CN') language = 'zh-CN'; }
   catch { /* Storage can be disabled. */ }
 
@@ -91,6 +99,7 @@ function setupReader(reader) {
       link.querySelector('em').textContent = document.getElementById('heading-' + link.hash.slice(1)).textContent;
     }
     for (const button of languages) button.setAttribute('aria-pressed',button.lang === language);
+    for (const {button,heading} of items) button.textContent = heading.textContent;
   }
   translate();
 
@@ -103,12 +112,58 @@ function setupReader(reader) {
     expand.title = expand.ariaLabel = language === 'en' ? action : labels[action];
   }
 
+  const scroller = () => getComputedStyle(copy).overflowY === 'auto' ? copy : document.scrollingElement;
+  const edge = () => scroller() === copy ? copy.getBoundingClientRect().top : header.getBoundingClientRect().height;
+  const scale = () => Number(getComputedStyle(frame).zoom) || 1;
+  const atEnd = node => (node.scrollHeight - node.scrollTop - node.clientHeight) * scale() <= 1;
+
+  function highlight(item) {
+    if (active === item) return;
+    active?.button.removeAttribute('aria-current');
+    active = item;
+    active.button.setAttribute('aria-current','location');
+    const focused = outline.querySelector(':focus');
+    for (const {heading,chapter,button} of items) {
+      button.hidden = heading !== chapter && chapter !== active.chapter;
+    }
+    if (focused?.hidden) active.button.focus({preventScroll:true});
+    active.button.scrollIntoView({block:'nearest'});
+  }
+  function trackOutline() {
+    if (!paper.isConnected || !items.length) return;
+    const top = edge();
+    if (atEnd(scroller())) {
+      // Several final headings can share the same maximum scroll position.
+      if (!active || active.heading.getBoundingClientRect().top < top - 2) highlight(items.at(-1));
+    } else {
+      highlight(items.findLast(item => item.heading.getBoundingClientRect().top <= top + 2) || items[0]);
+    }
+  }
+  document.addEventListener('scroll',trackOutline);
+  addEventListener('resize',trackOutline);
+  toggle.addEventListener('click',() => {
+    toggle.ariaExpanded = toggle.ariaExpanded === 'true' ? 'false' : 'true';
+    if (toggle.ariaExpanded === 'true') active.button.scrollIntoView({block:'nearest'});
+  });
+  function closeOutline(event) {
+    if (toggle.ariaExpanded === 'true' && !toggle.contains(event.target) && !outline.contains(event.target)) {
+      toggle.ariaExpanded = 'false';
+    }
+  }
+  document.addEventListener('click',closeOutline);
+  document.addEventListener('focusin',closeOutline);
+
+  function jump(item) {
+    scroller().scrollTop += (item.heading.getBoundingClientRect().top - edge()) / scale();
+    highlight(item);
+  }
+
   // Track the first visible block and the fraction already read, even across CSS zoom.
   function keepPlace(change) {
-    const copy = post.querySelector('.copy');
-    const header = post.querySelector('header');
-    const scroller = () => getComputedStyle(copy).overflowY === 'auto' ? copy : document.scrollingElement;
-    const edge = () => scroller() === copy ? copy.getBoundingClientRect().top : header.getBoundingClientRect().height;
+    if (active && atEnd(scroller()) && active.heading.getBoundingClientRect().top > edge()) {
+      change();
+      return jump(active);
+    }
     const top = edge();
     const started = scroller().scrollTop > 0 && top >= copy.getBoundingClientRect().top;
     const block = started && [...copy.children].find(node => node.getBoundingClientRect().bottom > top);
@@ -119,9 +174,9 @@ function setupReader(reader) {
     if (!block) target.scrollTop = 0;
     else {
       const after = block.getBoundingClientRect();
-      const scale = copy.getBoundingClientRect().width / copy.offsetWidth;
-      target.scrollTop += (after.top + fraction * after.height - edge()) / scale;
+      target.scrollTop += (after.top + fraction * after.height - edge()) / scale();
     }
+    trackOutline();
   }
   for (const button of languages) button.addEventListener('click',() => {
     if (language === button.lang) return;
@@ -137,7 +192,7 @@ function setupReader(reader) {
   function setReading(active) {
     keepPlace(() => {
       frame.classList.toggle('reading',active);
-      if (!active) fit();
+      fit();
       updateControls();
     });
   }
@@ -157,18 +212,45 @@ function setupReader(reader) {
     if (!document.fullscreenElement && frame.classList.contains('reading')) setReading(false);
   });
   document.addEventListener('keydown',event => {
-    if (event.key === 'Escape' && frame.classList.contains('reading')) exitReading();
+    if (event.key !== 'Escape') return;
+    if (toggle.ariaExpanded === 'true') {
+      toggle.ariaExpanded = 'false';
+      toggle.focus();
+    } else if (frame.classList.contains('reading')) exitReading();
   });
 
   return function selectPost() {
     const target = document.getElementById(location.hash.slice(1));
     post = target?.matches('.essay') ? target : paper.querySelector('.essay');
-    post.querySelector('header').prepend(tools);
+    copy = post.querySelector('.copy');
+    header = post.querySelector('header');
+    header.prepend(tools,outline);
+    outline.replaceChildren();
+    active = null;
+    let chapter;
+    items = [...copy.querySelectorAll('h2,h3,h4')].map(heading => {
+      if (heading.matches('h2')) chapter = heading;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = heading.localName;
+      button.textContent = heading.textContent;
+      const item = {button,heading,chapter};
+      button.addEventListener('click',() => {
+        toggle.ariaExpanded = 'false';
+        jump(item);
+        heading.tabIndex = -1;
+        heading.focus({preventScroll:true});
+      });
+      outline.append(button);
+      return item;
+    });
     for (const link of links) {
       if (link.hash === '#' + post.id) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
-    post.querySelector('.copy').scrollTop = 0;
+    copy.scrollTop = 0;
+    copy.addEventListener('scroll',trackOutline);
     updateControls();
+    trackOutline();
   };
 }
