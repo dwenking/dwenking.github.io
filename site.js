@@ -140,14 +140,17 @@ function setupReader(reader) {
     }
   }
   document.addEventListener('scroll',trackOutline);
-  // Capture focus before fitting hides a control, then follow the reflowed article.
+  // Transfer focus only after the new layout and reading position are settled.
+  function restoreOutlineFocus(focused) {
+    if (focused === toggle && !toggle.offsetWidth) active.button.focus({preventScroll:true});
+    else if (outline.contains(focused) && !outline.offsetWidth) toggle.focus({preventScroll:true});
+  }
   removeEventListener('resize',fit);
   addEventListener('resize',() => {
     const focused = document.activeElement;
     fit();
     trackOutline();
-    if (focused === toggle && !toggle.offsetWidth) active.button.focus({preventScroll:true});
-    else if (outline.contains(focused) && !outline.offsetWidth) toggle.focus({preventScroll:true});
+    restoreOutlineFocus(focused);
   });
   toggle.addEventListener('click',() => {
     toggle.ariaExpanded = toggle.ariaExpanded === 'true' ? 'false' : 'true';
@@ -198,11 +201,13 @@ function setupReader(reader) {
   });
 
   function setReading(active) {
+    const focused = document.activeElement;
     keepPlace(() => {
       frame.classList.toggle('reading',active);
       fit();
       updateControls();
     });
+    restoreOutlineFocus(focused);
   }
   function exitReading() {
     if (document.fullscreenElement === paper) document.exitFullscreen();
