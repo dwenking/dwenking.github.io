@@ -131,7 +131,7 @@ function setupReader(reader) {
     current.setAttribute('aria-current','location');
     const focused = outline.querySelector(':focus');
     for (const {chapter,button} of items) {
-      button.hidden = button !== chapter && (!expanded || chapter !== active.chapter);
+      button.hidden = !expanded && button !== chapter;
     }
     if (focused?.hidden) current.focus({preventScroll:true});
     current.scrollIntoView({block:'nearest'});
@@ -203,6 +203,7 @@ function setupReader(reader) {
       translate();
       updateControls();
     });
+    if (frame.classList.contains('reading')) currentButton().scrollIntoView({block:'nearest'});
     try { localStorage.setItem(preference,language); }
     catch { /* Keep this choice in memory for the current visit. */ }
   });
