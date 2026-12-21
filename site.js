@@ -140,7 +140,15 @@ function setupReader(reader) {
     }
   }
   document.addEventListener('scroll',trackOutline);
-  addEventListener('resize',trackOutline);
+  // Capture focus before fitting hides a control, then follow the reflowed article.
+  removeEventListener('resize',fit);
+  addEventListener('resize',() => {
+    const focused = document.activeElement;
+    fit();
+    trackOutline();
+    if (focused === toggle && !toggle.offsetWidth) active.button.focus({preventScroll:true});
+    else if (outline.contains(focused) && !outline.offsetWidth) toggle.focus({preventScroll:true});
+  });
   toggle.addEventListener('click',() => {
     toggle.ariaExpanded = toggle.ariaExpanded === 'true' ? 'false' : 'true';
     if (toggle.ariaExpanded === 'true') active.button.scrollIntoView({block:'nearest'});
